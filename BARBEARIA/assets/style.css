@@ -1,0 +1,84 @@
+body{
+    /*Personalizando a cor da página*/
+    background-color: white;
+
+    /*Personalizando a fonte das letras da página*/
+    font-family: "Sora", sans-serif;
+}
+.cabeçalho{
+    /*Adicionando uma imagem de fundo no cabeçalho*/
+    background: linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3)), url(https://www.qpontos.com.br/wp-content/uploads/2024/01/nathon-oski-EW_rqoSdDes-unsplash-2048x1360.jpg);
+    /*Removendo repetições da imagem adicionada no fundo da página*/
+    background-repeat: no-repeat;
+    background-size: 100%;
+    /*Aqui estou configurando a imagem do fundo do site*/
+    height: 700px;
+
+    background-attachment: fixed;
+    position: relative;
+}
+.titulo{
+    /*Personalizando a aba de título do site*/
+    font-size: 80px;
+    text-align: center;
+    color: #f5f5f5;
+    position: absolute;
+    top: 40%;
+    left: 20%;
+    transform: translate(-50, -50);
+}
+
+.letra1{
+    color: #FFD700;
+}
+.letra2{
+    color: #FFD700;
+}
+.letra3{
+    color: #FFD700;
+}
+
+.container-sobre{
+    padding: 1rem;
+}
+
+.sobre-imagem{
+    text-align: center;   
+}
+
+.sobre-imagem img{
+   width: 15rem;
+   border-radius: 3rem;
+}
+
+.sobre-texto h2{
+    margin-bottom: 1rem;
+}
+
+.sobre-texto p{
+    text-align: left;
+}
+
+.botao{
+    background-color: #FFD700;
+    color: black;
+    padding: 0.5rem 1rem;
+    border-radius: 0.5rem;
+    border: 2px, solid black;
+}
+
+.botao:hover{
+    border: 2px, solid #FFD700;
+    background: transparent;
+}
+
+.titulo-secao{
+    text-align: center;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 1.5rem;
+    padding: 1rem;
+}
+
+.container-menu, .container-depoimentos, .container-depoimentos {
+    
+}
