@@ -2,25 +2,29 @@
 
 Projeto web da Barbearia Dom Bernardo. O objetivo é ajudar os clientes a acompanhar a fila diária e saber quando se dirigir à barbearia.
 
-## Protótipo atual
+## Frontend
 
-A página institucional apresenta a barbearia, exemplos de cortes com preços, depoimentos e um esboço de formulário de contato. Ela usa HTML, CSS e Font Awesome via CDN. A fila, o painel da assistente e o banco de dados fazem parte do MVP planejado.
+A página inicial apresenta a Barbearia Dom Bernardo e informa que a consulta digital da fila está em preparação.
 
-### Como visualizar
+### Como executar localmente
 
-```sh
-git clone https://github.com/virla-carlos/barbearia-dom-bernardo.git
+Use Node.js 22.12 ou superior. A partir da raiz do repositório, execute estes comandos no PowerShell.
+
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd run dev
 ```
 
-Abra `BARBEARIA/projeto.html` diretamente no navegador a partir da pasta clonada. Os ícones e a imagem de fundo dependem de conexão com a internet. Use dados fictícios ao experimentar o formulário.
+Abra o endereço exibido pelo Vite no terminal. Para gerar a versão de produção, execute `npm.cmd run build` dentro de `frontend/`. No macOS e no Linux, use `npm` no lugar de `npm.cmd`.
 
-### Estrutura do repositório
+### Estrutura do frontend
 
 | Caminho | Conteúdo |
 | --- | --- |
-| [`BARBEARIA/projeto.html`](BARBEARIA/projeto.html) | Página institucional |
-| [`BARBEARIA/assets/`](BARBEARIA/assets/) | Estilos da página e reset de CSS |
-| [`BARBEARIA/imagens/`](BARBEARIA/imagens/) | Logotipos, imagens de cortes e fotos usadas nos depoimentos |
+| [`frontend/index.html`](frontend/index.html) | Ponto de entrada do site |
+| [`frontend/src/`](frontend/src/) | Página React e estilos |
+| [`frontend/package.json`](frontend/package.json) | Dependências e comandos do frontend |
 
 ## MVP da fila de atendimento
 
@@ -31,10 +35,10 @@ Abra `BARBEARIA/projeto.html` diretamente no navegador a partir da pasta clonada
 
 A previsão é aproximada e varia conforme a duração dos cortes e o andamento da fila.
 
-### Tecnologias planejadas
+### Tecnologias
 
-- **React, TypeScript e Vite** para o site público e o painel da assistente.
-- **Supabase** para autenticação e armazenamento da fila em PostgreSQL.
+- **React, TypeScript e Vite** compõem a base do frontend.
+- **Supabase** será usado para autenticação e armazenamento da fila em PostgreSQL.
 
 ### Acesso e privacidade
 
