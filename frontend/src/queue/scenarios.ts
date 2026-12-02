@@ -1,0 +1,55 @@
+import type { QueueSnapshot, Service, Visit } from './forecast';
+
+const fade: Service = {
+  name: 'Corte disfarçado',
+  stages: [{ kind: 'work', minutes: 20 }],
+};
+
+const scissors: Service = {
+  name: 'Corte na tesoura',
+  stages: [{ kind: 'work', minutes: 10 }],
+};
+
+const pigmentation: Service = {
+  name: 'Pigmentação',
+  stages: [
+    { kind: 'work', minutes: 10 },
+    { kind: 'pause', minutes: 30 },
+    { kind: 'work', minutes: 10 },
+  ],
+};
+
+const ana: Visit = { id: 'ana', customer: 'Ana M.', services: [pigmentation] };
+const bruno: Visit = { id: 'bruno', customer: 'Bruno P.', services: [fade, scissors] };
+
+const waiting: readonly Visit[] = [
+  { id: 'carla', customer: 'Carla R.', services: [fade, scissors, pigmentation] },
+  { id: 'diego', customer: 'Diego L.', services: [fade] },
+  { id: 'elisa', customer: 'Elisa N.', services: [scissors] },
+];
+
+const simple: QueueSnapshot = {
+  now: 9 * 60 + 30,
+  active: { visit: bruno, startedAt: 9 * 60 + 25, stageIndex: 0, stageStartedAt: 9 * 60 + 25 },
+  paused: [],
+  waiting,
+};
+
+export const scenarios = [
+  {
+    id: 'simultaneous',
+    label: 'Atendimentos simultâneos',
+    snapshot: {
+      ...simple,
+      paused: [
+        { visit: ana, startedAt: 9 * 60 + 10, stageIndex: 1, stageStartedAt: 9 * 60 + 20 },
+      ],
+    },
+  },
+  { id: 'simple', label: 'Corte único', snapshot: simple },
+  {
+    id: 'empty',
+    label: 'Fila vazia',
+    snapshot: { now: simple.now, active: null, paused: [], waiting: [] },
+  },
+] satisfies readonly { id: string; label: string; snapshot: QueueSnapshot }[];
