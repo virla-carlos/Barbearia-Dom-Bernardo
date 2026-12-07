@@ -14,11 +14,14 @@ export type Visit = {
   services: readonly Service[];
 };
 
+type WaitingVisit = Visit & { present?: boolean };
+
 type VisitProgress = {
   visit: Visit;
   startedAt: number;
   stageIndex: number;
   stageStartedAt: number;
+  estimatedEndsAt?: number;
 };
 
 // Os horários usam minutos desde a meia-noite do dia simulado.
@@ -26,7 +29,7 @@ export type QueueSnapshot = {
   now: number;
   active: VisitProgress | null;
   paused: readonly VisitProgress[];
-  waiting: readonly Visit[];
+  waiting: readonly WaitingVisit[];
 };
 
 type WorkPlan = {
@@ -38,7 +41,7 @@ type WorkPlan = {
 type Resumption = WorkPlan & { readyAt: number };
 
 type VisitEstimate = {
-  visit: Visit;
+  visit: WaitingVisit;
   startsAt: number;
   waitMinutes: number;
   durationMinutes: number;
@@ -52,7 +55,7 @@ type ResumptionEstimate = {
 
 const noticeLeadMinutes = 15;
 
-function planFor(visit: Visit, stageIndex = 0): WorkPlan {
+export function planFor(visit: Visit, stageIndex = 0): WorkPlan {
   return {
     visit,
     stages: visit.services.flatMap((service) => service.stages),
@@ -60,8 +63,20 @@ function planFor(visit: Visit, stageIndex = 0): WorkPlan {
   };
 }
 
-export function forecastQueue(snapshot: QueueSnapshot) {
-  const pauses = snapshot.paused.map((progress) => {
+export function workBlock(plan: WorkPlan, startsAt: number, estimatedEndsAt?: number) {
+  let stageIndex = plan.stageIndex;
+  let endsAt = startsAt;
+
+  while (plan.stages[stageIndex]?.kind === 'work') {
+    endsAt += plan.stages[stageIndex].minutes;
+    stageIndex += 1;
+  }
+
+  return { endsAt: estimatedEndsAt ?? endsAt, nextStageIndex: stageIndex };
+}
+
+export function currentPauses(paused: readonly VisitProgress[]) {
+  return paused.map((progress) => {
     const plan = planFor(progress.visit, progress.stageIndex);
     const pause = plan.stages[plan.stageIndex];
 
@@ -71,57 +86,76 @@ export function forecastQueue(snapshot: QueueSnapshot) {
       readyAt: progress.stageStartedAt + pause.minutes,
     };
   });
+}
 
+export function forecastQueue(snapshot: QueueSnapshot) {
+  const pauses = currentPauses(snapshot.paused);
   const resumptions: Resumption[] = pauses.map(({ plan, readyAt }) => ({
     ...plan,
     readyAt,
   }));
 
-  function workUntilPause(plan: WorkPlan, startsAt: number) {
-    let stageIndex = plan.stageIndex;
-    let endsAt = startsAt;
+  function scheduleWork(plan: WorkPlan, startsAt: number, estimatedEndsAt?: number) {
+    const { endsAt, nextStageIndex } = workBlock(plan, startsAt, estimatedEndsAt);
+    const availableAt = Math.max(snapshot.now, endsAt);
+    const pause = plan.stages[nextStageIndex];
 
-    while (plan.stages[stageIndex]?.kind === 'work') {
-      endsAt += plan.stages[stageIndex].minutes;
-      stageIndex += 1;
-    }
-
-    endsAt = Math.max(snapshot.now, endsAt);
-    const pause = plan.stages[stageIndex];
-
-    if (pause) {
+    if (pause?.kind === 'pause') {
       resumptions.push({
         ...plan,
-        stageIndex: stageIndex + 1,
-        readyAt: endsAt + pause.minutes,
+        stageIndex: nextStageIndex + 1,
+        readyAt: availableAt + pause.minutes,
       });
     }
 
-    return endsAt;
+    return availableAt;
   }
 
   const active = snapshot.active
     ? {
         progress: snapshot.active,
-        endsAt: workUntilPause(
+        endsAt: scheduleWork(
           planFor(snapshot.active.visit, snapshot.active.stageIndex),
           snapshot.active.stageStartedAt,
+          snapshot.active.estimatedEndsAt,
         ),
       }
     : null;
 
-  let barberAvailableAt = active?.endsAt ?? snapshot.now;
-  const waiting: VisitEstimate[] = [];
+  const waitingPlans = snapshot.waiting.map((visit) => {
+    const plan = planFor(visit);
+    const durationMinutes = plan.stages.reduce((total, stage) => total + stage.minutes, 0);
+    return { visit, plan, durationMinutes };
+  });
   const beforeNext: ResumptionEstimate[] = [];
 
-  while (waiting.length < snapshot.waiting.length) {
+  if (!active && waitingPlans.length > 0 && waitingPlans.every(({ visit }) => visit.present !== true)) {
+    return {
+      active,
+      pauses,
+      beforeNext,
+      waiting: waitingPlans.map(({ visit, durationMinutes }) => ({
+        visit,
+        durationMinutes,
+        startsAt: null,
+        waitMinutes: null,
+      })),
+      next: null,
+      awaitingPresence: true,
+    };
+  }
+
+  let barberAvailableAt = active?.endsAt ?? snapshot.now;
+  const waiting: VisitEstimate[] = [];
+
+  while (waiting.length < waitingPlans.length) {
     resumptions.sort((first, second) => first.readyAt - second.readyAt);
     const resumption = resumptions[0];
 
     if (resumption && resumption.readyAt <= barberAvailableAt) {
       resumptions.shift();
       const startsAt = barberAvailableAt;
-      barberAvailableAt = workUntilPause(resumption, startsAt);
+      barberAvailableAt = scheduleWork(resumption, startsAt);
 
       if (waiting.length === 0) {
         beforeNext.push({ visit: resumption.visit, startsAt, endsAt: barberAvailableAt });
@@ -130,18 +164,17 @@ export function forecastQueue(snapshot: QueueSnapshot) {
       continue;
     }
 
-    const visit = snapshot.waiting[waiting.length];
-    const plan = planFor(visit);
+    const { visit, plan, durationMinutes } = waitingPlans[waiting.length];
     const startsAt = barberAvailableAt;
 
     waiting.push({
       visit,
       startsAt,
       waitMinutes: startsAt - snapshot.now,
-      durationMinutes: plan.stages.reduce((total, stage) => total + stage.minutes, 0),
+      durationMinutes,
     });
 
-    barberAvailableAt = workUntilPause(plan, startsAt);
+    barberAvailableAt = scheduleWork(plan, startsAt);
   }
 
   const firstWaiting = waiting[0];
@@ -151,6 +184,7 @@ export function forecastQueue(snapshot: QueueSnapshot) {
     pauses,
     beforeNext,
     waiting,
+    awaitingPresence: false,
     next: firstWaiting
       ? { ...firstWaiting, noticeAt: firstWaiting.startsAt - noticeLeadMinutes }
       : null,

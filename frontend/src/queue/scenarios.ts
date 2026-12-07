@@ -28,11 +28,24 @@ const waiting: readonly Visit[] = [
   { id: 'elisa', customer: 'Elisa N.', services: [scissors] },
 ];
 
+const brunoInProgress = {
+  visit: bruno,
+  startedAt: 9 * 60 + 25,
+  stageIndex: 0,
+  stageStartedAt: 9 * 60 + 25,
+};
+
 const simple: QueueSnapshot = {
   now: 9 * 60 + 30,
-  active: { visit: bruno, startedAt: 9 * 60 + 25, stageIndex: 0, stageStartedAt: 9 * 60 + 25 },
+  active: brunoInProgress,
   paused: [],
   waiting,
+};
+
+const atHandoff: QueueSnapshot = {
+  ...simple,
+  now: 9 * 60 + 55,
+  waiting: waiting.map((visit) => ({ ...visit, present: visit.id !== 'carla' })),
 };
 
 export const scenarios = [
@@ -51,5 +64,22 @@ export const scenarios = [
     id: 'empty',
     label: 'Fila vazia',
     snapshot: { now: simple.now, active: null, paused: [], waiting: [] },
+  },
+  { id: 'automatic-start', label: 'Início automático', snapshot: atHandoff },
+  {
+    id: 'awaiting-presence',
+    label: 'Aguardando presença',
+    snapshot: {
+      ...atHandoff,
+      waiting: waiting.map((visit) => ({ ...visit, present: false })),
+    },
+  },
+  {
+    id: 'extended',
+    label: 'Atendimento prorrogado',
+    snapshot: {
+      ...atHandoff,
+      active: { ...brunoInProgress, estimatedEndsAt: 10 * 60 + 10 },
+    },
   },
 ] satisfies readonly { id: string; label: string; snapshot: QueueSnapshot }[];

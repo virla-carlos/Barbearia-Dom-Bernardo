@@ -4,9 +4,18 @@ Projeto web da Barbearia Dom Bernardo. O objetivo é ajudar os clientes a acompa
 
 ## Frontend
 
-A página inicial exibe uma simulação da fila com clientes, serviços e horários fictícios. O seletor permite alternar entre **Atendimentos simultâneos**, **Corte único** e **Fila vazia**. A tela mostra os atendimentos em curso, a espera estimada, a duração dos serviços e a hora de referência do aviso.
+A página inicial exibe uma simulação da fila com clientes, serviços e horários fictícios. Ao escolher um cenário, a tela aplica a transição correspondente à hora simulada e mostra quem está em atendimento, a fila restante e as previsões disponíveis.
 
-No cenário de atendimentos simultâneos, o corte termina às 9h55 e a retomada termina às 10h05. A próxima chamada fica prevista para 10h05, com referência do aviso às 9h50.
+| Cenário | O que conferir |
+| --- | --- |
+| Atendimentos simultâneos | O corte termina às 9h55, a retomada termina às 10h05 e o aviso tem referência às 9h50. |
+| Corte único | A previsão de término do corte em curso determina a próxima chamada. |
+| Fila vazia | O barbeiro está disponível e a fila está vazia. |
+| Início automático | Às 9h55, Bruno termina e Diego inicia. Carla segue inscrita à frente de Elisa, com presença pendente. |
+| Aguardando presença | Às 9h55, o barbeiro fica disponível e os clientes continuam na lista. Os horários ficam a confirmar até haver um cliente presente. |
+| Atendimento prorrogado | Às 9h55, Bruno continua em atendimento com término previsto para 10h10. |
+
+O início automático usa o horário vigente de término e a presença registrada no cenário. [Issue #5](https://github.com/virla-carlos/Barbearia-Dom-Bernardo/issues/5)
 
 ### Como executar localmente
 
@@ -27,6 +36,7 @@ Abra o endereço exibido pelo Vite no terminal. Para gerar a versão de produç�
 | [`frontend/index.html`](frontend/index.html) | Ponto de entrada do site |
 | [`frontend/src/`](frontend/src/) | Página React e estilos |
 | [`scenarios.ts`](frontend/src/queue/scenarios.ts) | Clientes, serviços e horários de exemplo |
+| [`flow.ts`](frontend/src/queue/flow.ts) | Transição entre atendimentos pela hora simulada, pela disponibilidade e pela presença |
 | [`forecast.ts`](frontend/src/queue/forecast.ts) | Cálculo da espera, da duração e da referência do aviso |
 | [`frontend/package.json`](frontend/package.json) | Dependências e comandos do frontend |
 
@@ -35,7 +45,7 @@ Consulte o fluxo de dados da simulação e as integrações previstas no [docume
 ## MVP da fila de atendimento
 
 1. A assistente recebe os pedidos pelo WhatsApp e adiciona os clientes à lista do dia, por ordem de registro.
-2. A assistente atualiza a fila quando o atendimento começa, entra em pausa, é retomado ou termina.
+2. A assistente inicia a fila, confirma presenças e pode antecipar o encerramento ou estender um atendimento. A automação prevista encerra o atendimento no horário vigente e inicia o próximo inscrito elegível com presença confirmada, considerando pausas e retomadas.
 3. O cliente consulta sua posição, a estimativa de espera e a duração prevista dos serviços.
 4. O aviso automático pelo WhatsApp está planejado para cerca de 15 minutos antes da disponibilidade estimada do barbeiro para chamar o próximo cliente. O cálculo considera as retomadas previstas antes dessa chamada. [Issue #3](https://github.com/virla-carlos/Barbearia-Dom-Bernardo/issues/3)
 

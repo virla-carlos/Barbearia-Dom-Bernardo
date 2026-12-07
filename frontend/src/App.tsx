@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { advanceQueue } from './queue/flow';
 import { forecastQueue } from './queue/forecast';
 import type { Visit } from './queue/forecast';
 import { scenarios } from './queue/scenarios';
@@ -14,8 +15,9 @@ function servicesOf(visit: Visit) {
 
 export function App() {
   const [scenarioId, setScenarioId] = useState(scenarios[0].id);
-  const { snapshot } = scenarios.find((scenario) => scenario.id === scenarioId) ?? scenarios[0];
-  const { active, pauses, next, beforeNext, waiting } = forecastQueue(snapshot);
+  const scenario = scenarios.find((entry) => entry.id === scenarioId) ?? scenarios[0];
+  const snapshot = advanceQueue(scenario.snapshot);
+  const { active, pauses, next, beforeNext, waiting, awaitingPresence } = forecastQueue(snapshot);
 
   return (
     <main className="page">
@@ -104,7 +106,11 @@ export function App() {
                 )}
               </>
             ) : (
-              <p className="empty-message">A próxima chamada aparece quando há alguém na fila.</p>
+              <p className="empty-message">
+                {awaitingPresence
+                  ? 'Aguardando confirmação de presença.'
+                  : 'A próxima chamada aparece quando há alguém na fila.'}
+              </p>
             )}
           </section>
         </div>
@@ -129,14 +135,19 @@ export function App() {
                     <th scope="row" className="customer-cell">
                       <span>{visit.customer}</span>
                       <small>{servicesOf(visit)}</small>
+                      {visit.present !== undefined && (
+                        <small>{visit.present ? 'Presença confirmada' : 'Presença pendente'}</small>
+                      )}
                     </th>
                     <td className="metric-cell">
                       <span className="mobile-label" aria-hidden="true">Início</span>
-                      <time dateTime={clock(startsAt)}>{clock(startsAt)}</time>
+                      {startsAt === null
+                        ? 'A confirmar'
+                        : <time dateTime={clock(startsAt)}>{clock(startsAt)}</time>}
                     </td>
                     <td className="metric-cell">
                       <span className="mobile-label" aria-hidden="true">Espera</span>
-                      {waitMinutes} min
+                      {waitMinutes === null ? 'A confirmar' : <>{waitMinutes} min</>}
                     </td>
                     <td className="metric-cell">
                       <span className="mobile-label" aria-hidden="true">Duração</span>

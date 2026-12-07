@@ -8,9 +8,12 @@ A página inicial exibe uma simulação que roda no navegador com clientes, serv
 
 1. `npm.cmd run dev` inicia o Vite no Node.js. O Vite serve o `index.html` no computador de quem está desenvolvendo. [package.json](../frontend/package.json), [index.html](../frontend/index.html)
 2. O navegador carrega `main.tsx`. Esse arquivo usa o React para montar `App` no elemento `#root` do HTML e importa a folha de estilos. [main.tsx](../frontend/src/main.tsx)
-3. Quando o usuário escolhe um cenário, `App` seleciona o estado de exemplo em `scenarios.ts`. Ele contém a hora simulada, o atendimento ativo, as pausas e os clientes que aguardam. [scenarios.ts](../frontend/src/queue/scenarios.ts)
-4. O `App` passa os dados para `forecastQueue`. O cálculo percorre as etapas que ocupam o barbeiro, libera tempo durante as pausas e considera as retomadas. Ele devolve o início e a duração estimados de cada atendimento, além da referência do aviso. [forecast.ts](../frontend/src/queue/forecast.ts)
-5. O React exibe os atendimentos em curso, a próxima chamada e a tabela da fila. O CSS organiza essas informações conforme a largura da tela. [App.tsx](../frontend/src/App.tsx), [styles.css](../frontend/src/styles.css)
+3. Quando o usuário escolhe um cenário, `App` seleciona o estado de exemplo em `scenarios.ts`. Ele contém a hora simulada, o atendimento ativo, as pausas e os clientes que aguardam. Os novos cenários informam quais clientes têm presença confirmada e podem incluir um término prorrogado. [scenarios.ts](../frontend/src/queue/scenarios.ts)
+4. O `App` passa esse estado a `advanceQueue`. Ao chegar ao término vigente do trabalho em curso, a função libera o barbeiro. Uma etapa de pausa mantém o atendimento disponível para retomada. Quando o barbeiro está livre, uma retomada pronta tem prioridade, seguida do primeiro inscrito presente. O cliente que começa sai da lista de espera, e os demais conservam a ordem. [flow.ts](../frontend/src/queue/flow.ts)
+5. O `App` passa o estado resultante para `forecastQueue`. O cálculo compartilha com a transição a duração dos blocos de trabalho e o horário vigente. Ele estima a espera, o início e a referência do aviso dos próximos clientes. Quando o barbeiro está livre e a fila aguarda confirmação de presença, a duração dos serviços continua disponível e os horários ficam a confirmar. [forecast.ts](../frontend/src/queue/forecast.ts)
+6. O React exibe os atendimentos em curso, a próxima chamada e a tabela da fila. O CSS organiza essas informações conforme a largura da tela. [App.tsx](../frontend/src/App.tsx), [styles.css](../frontend/src/styles.css)
+
+O relógio da simulação é a hora declarada no cenário selecionado. A transição gera um estado novo quando o atendimento muda e mantém os dados de exemplo disponíveis para voltar ao cenário. [Issue #5](https://github.com/virla-carlos/Barbearia-Dom-Bernardo/issues/5)
 
 Quando se executa `npm.cmd run build`, o TypeScript verifica os tipos primeiro. Em seguida, o Vite gera os arquivos HTML, JavaScript e CSS em `frontend/dist/`. Esses arquivos podem ser servidos por uma hospedagem estática. [Configuração do TypeScript](../frontend/tsconfig.json), [Configuração do Vite](../frontend/vite.config.ts)
 
@@ -29,7 +32,7 @@ flowchart LR
     Aviso -->|Envia a mensagem| WhatsApp["API do WhatsApp"]
 ```
 
-Quando a assistente registra o início de um serviço, o painel envia a atualização com a sessão do login. O banco aplica as permissões de gravação. Na consulta seguinte, a página pública recebe o estado atualizado da fila.
+Quando a assistente inicia a fila, confirma uma presença ou registra um encerramento antecipado ou uma extensão, o painel envia a atualização com a sessão do login. O banco aplica as permissões de gravação. A automação prevista no backend usa o horário e a presença mais recentes para encerrar e iniciar atendimentos. Na consulta seguinte, a página pública recebe o estado atualizado.
 
 A ordem de chamada segue a lista do dia. Se o cliente da vez estiver a caminho, a assistente pode chamar o primeiro inscrito presente depois dele. Quando chega, o cliente volta a ser considerado pela ordem original entre os presentes. [Issue #2 — Regras da fila](https://github.com/virla-carlos/Barbearia-Dom-Bernardo/issues/2)
 
@@ -49,6 +52,6 @@ A API pública deve devolver apenas os campos previstos para consulta. O banco a
 
 - Confirmar as etapas e durações dos serviços reais e quais eventos devem atualizar a previsão.
 - Validar a operação do painel e os campos que a página pública poderá consultar.
-- Tratar previsões vencidas antes de usar o cálculo para enviar avisos. Um atendimento em andamento que ultrapassa sua estimativa pode produzir uma espera de zero minuto no cálculo da simulação. [Cálculo da disponibilidade](../frontend/src/queue/forecast.ts#L89)
+- Definir como o painel informa uma extensão enviada depois do encerramento automático. O backend deverá tratar as duas ações sobre o mesmo atendimento para aplicar a transição uma única vez.
 
 As regras do atendimento e os cenários já verificados estão registrados nas issues do projeto. [Issue #2 — Regras da fila](https://github.com/virla-carlos/Barbearia-Dom-Bernardo/issues/2), [Issue #4 — Simulação da fila](https://github.com/virla-carlos/Barbearia-Dom-Bernardo/issues/4)
