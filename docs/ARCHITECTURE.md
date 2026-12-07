@@ -15,6 +15,14 @@ A página inicial exibe uma simulação que roda no navegador com clientes, serv
 
 O relógio da simulação é a hora declarada no cenário selecionado. A transição gera um estado novo quando o atendimento muda e mantém os dados de exemplo disponíveis para voltar ao cenário. [Issue #5](https://github.com/virla-carlos/Barbearia-Dom-Bernardo/issues/5)
 
+### Sessão de teste operacional
+
+No modo de desenvolvimento, o `App` mantém uma sessão de teste em memória com `useReducer` do React. O painel envia ações de cadastro, presença, abertura, encerramento, extensão e aviso ao redutor. A mesma sessão continua disponível quando se alterna para a visão do cliente. [App.tsx](../frontend/src/App.tsx), [AssistantPanel.tsx](../frontend/src/AssistantPanel.tsx)
+
+O módulo `session.ts` aplica as ações. Ao avançar o relógio de teste, examina cada minuto na ordem para reutilizar `advanceQueue` e recalcular a previsão. Uma extensão usa o horário de teste mais os minutos restantes. O estimador informa quando o aviso se torna devido, e o registro por atendimento evita repetição entre o relógio e o botão de antecipação. [session.ts](../frontend/src/queue/session.ts)
+
+Os contatos fictícios e as autorizações pertencem à sessão da assistente. A visão do cliente recebe o estado da fila para consultar a posição e os horários em `QueueView`, o mesmo componente que exibe os cenários prontos. A compilação de produção inclui a visualização dos cenários. Persistência, autenticação e acompanhamento em dispositivos diferentes pertencem à etapa de integração. [QueueView.tsx](../frontend/src/QueueView.tsx), [Issue #6](https://github.com/virla-carlos/Barbearia-Dom-Bernardo/issues/6)
+
 Quando se executa `npm.cmd run build`, o TypeScript verifica os tipos primeiro. Em seguida, o Vite gera os arquivos HTML, JavaScript e CSS em `frontend/dist/`. Esses arquivos podem ser servidos por uma hospedagem estática. [Configuração do TypeScript](../frontend/tsconfig.json), [Configuração do Vite](../frontend/vite.config.ts)
 
 ## Arquitetura prevista para o MVP

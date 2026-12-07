@@ -29,12 +29,26 @@ npm.cmd run dev
 
 Abra o endereço exibido pelo Vite no terminal. Para gerar a versão de produção, execute `npm.cmd run build` dentro de `frontend/`. No macOS e no Linux, use `npm` no lugar de `npm.cmd`.
 
+### Testar o painel da assistente
+
+No servidor de desenvolvimento, abra **Painel da assistente**. A sessão começa às **9h00** com a fila fechada e dados em memória. Use somente nomes e telefones fictícios.
+
+1. Cadastre dois clientes, escolha os serviços e registre quem autorizou o aviso. Confirme a presença de quem já chegou e clique em **Iniciar fila**.
+2. Use o relógio de teste para avançar minutos. Você pode encerrar o corte em andamento ou informar quantos minutos faltam para estender o prazo. O início do próximo atendimento respeita a ordem dos inscritos presentes e as retomadas disponíveis.
+3. Confira o destinatário em **Avisos simulados**. O botão **Antecipar aviso** registra o mesmo tipo de aviso que o relógio acionaria na janela de 15 minutos. O histórico permite conferir o horário e evitar repetição.
+4. Abra **Visão do cliente** para consultar o resultado das alterações na mesma sessão. **Cenários** abre os exemplos prontos da fila. Recarregar a página reinicia a sessão operacional.
+
+O painel de teste está disponível com `npm.cmd run dev`. Os avisos ficam no histórico da sessão, e a compilação de produção exibe os cenários prontos. [Issue #6](https://github.com/virla-carlos/Barbearia-Dom-Bernardo/issues/6)
+
 ### Estrutura do frontend
 
 | Caminho | Conteúdo |
 | --- | --- |
 | [`frontend/index.html`](frontend/index.html) | Ponto de entrada do site |
 | [`frontend/src/`](frontend/src/) | Página React e estilos |
+| [`AssistantPanel.tsx`](frontend/src/AssistantPanel.tsx) | Cadastro, controle de presença, relógio e ações de teste |
+| [`QueueView.tsx`](frontend/src/QueueView.tsx) | Consulta da fila usada pelos cenários e pela visão do cliente |
+| [`session.ts`](frontend/src/queue/session.ts) | Estado da sessão, ações operacionais e registro dos avisos simulados |
 | [`scenarios.ts`](frontend/src/queue/scenarios.ts) | Clientes, serviços e horários de exemplo |
 | [`flow.ts`](frontend/src/queue/flow.ts) | Transição entre atendimentos pela hora simulada, pela disponibilidade e pela presença |
 | [`forecast.ts`](frontend/src/queue/forecast.ts) | Cálculo da espera, da duração e da referência do aviso |

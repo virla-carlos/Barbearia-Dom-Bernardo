@@ -19,6 +19,8 @@ const pigmentation: Service = {
   ],
 };
 
+export const serviceCatalog = [fade, scissors, pigmentation] as const;
+
 const ana: Visit = { id: 'ana', customer: 'Ana M.', services: [pigmentation] };
 const bruno: Visit = { id: 'bruno', customer: 'Bruno P.', services: [fade, scissors] };
 
