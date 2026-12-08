@@ -1,5 +1,5 @@
 import { advanceQueue } from './flow';
-import { forecastQueue, planFor, workBlock } from './forecast';
+import { currentPauses, forecastQueue, planFor, workBlock } from './forecast';
 import type { QueueSnapshot, Service } from './forecast';
 
 type Contact = {
@@ -34,23 +34,43 @@ export type SessionAction =
   | { type: 'start' }
   | { type: 'finish'; visitId: string }
   | { type: 'extend'; visitId: string; minutes: number }
-  | { type: 'advance-time'; minutes: number }
   | { type: 'notify'; visitId: string };
 
-const endOfDay = 24 * 60;
+type TimedSessionAction = (SessionAction | { type: 'sync-time' }) & { now: number };
 
-export const initialQueueSession: QueueSession = {
-  snapshot: { now: 9 * 60, active: null, paused: [], waiting: [] },
-  started: false,
-  contacts: {},
-  notices: [],
-  nextId: 1,
-  feedback: null,
-};
+const millisecondsPerMinute = 60_000;
+const clockFormatter = new Intl.DateTimeFormat('pt-BR', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'America/Sao_Paulo',
+});
+
+export function queueTimeNow() {
+  return Date.now() / millisecondsPerMinute;
+}
+
+export function createQueueSession(now: number): QueueSession {
+  return {
+    snapshot: { now, active: null, paused: [], waiting: [] },
+    started: false,
+    contacts: {},
+    notices: [],
+    nextId: 1,
+    feedback: null,
+  };
+}
 
 export function formatClock(minutes: number) {
-  const hours = Math.floor(minutes / 60);
-  return `${String(hours).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  return clockFormatter.format(Math.round(minutes * millisecondsPerMinute));
+}
+
+export function formatCountdown(endsAt: number, now: number) {
+  const remainingMs = Math.round((endsAt - now) * millisecondsPerMinute);
+  const seconds = Math.max(0, Math.ceil(remainingMs / 1_000));
+  const minutesText = String(Math.floor(seconds / 60)).padStart(2, '0');
+  const secondsText = String(seconds % 60).padStart(2, '0');
+  return `${minutesText}:${secondsText}`;
 }
 
 function phoneDigits(phone: string) {
@@ -100,25 +120,43 @@ function updateQueue(session: QueueSession, snapshot: QueueSnapshot): QueueSessi
   return updated;
 }
 
-function advanceClock(session: QueueSession, minutes: number): QueueSession {
-  const target = session.snapshot.now + minutes;
-  if (!Number.isInteger(minutes) || minutes <= 0 || target >= endOfDay) {
-    return { ...session, feedback: 'Avance o relógio dentro do dia de teste.' };
+function nextTransitionAt({ active, paused }: QueueSnapshot) {
+  if (active) {
+    return workBlock(planFor(active.visit, active.stageIndex), active.stageStartedAt, active.estimatedEndsAt).endsAt;
   }
 
+  return Math.min(...currentPauses(paused).map(({ readyAt }) => readyAt));
+}
+
+function syncClock(session: QueueSession, target: number): QueueSession {
+  if (!Number.isFinite(target) || target <= session.snapshot.now) return session;
+  if (!session.started) return updateQueue(session, { ...session.snapshot, now: target });
+
   let updated = session;
-  // Avalia cada minuto para aplicar a troca e o aviso na ordem em que vencem.
-  for (let now = session.snapshot.now + 1; now <= target; now += 1) {
+  // Processa os prazos em ordem quando o navegador atrasa a atualização.
+  while (updated.snapshot.now < target) {
+    const previousTime = updated.snapshot.now;
+    const transitionAt = nextTransitionAt(updated.snapshot);
+    const notice = nextNotice(updated);
+    const noticeAt = notice?.contact?.allowsNotice && !notice.recorded ? notice.dueAt : Infinity;
+    const now = Math.min(
+      target,
+      transitionAt > previousTime ? transitionAt : Infinity,
+      noticeAt > previousTime ? noticeAt : Infinity,
+    );
     updated = updateQueue(updated, { ...updated.snapshot, now });
   }
 
-  return { ...updated, feedback: `Hora de teste atualizada para ${formatClock(target)}.` };
+  return updated;
 }
 
-export function queueSessionReducer(session: QueueSession, action: SessionAction): QueueSession {
+export function queueSessionReducer(previous: QueueSession, action: TimedSessionAction): QueueSession {
+  const session = syncClock(previous, action.now);
   const { snapshot } = session;
 
   switch (action.type) {
+    case 'sync-time':
+      return session;
     case 'register': {
       const { customer, phone, services, allowsNotice } = action.registration;
       const error = registrationError(action.registration);
@@ -171,8 +209,9 @@ export function queueSessionReducer(session: QueueSession, action: SessionAction
       const { endsAt } = workBlock(planFor(active.visit, active.stageIndex), active.stageStartedAt, active.estimatedEndsAt);
       const estimatedEndsAt = now + action.minutes;
 
-      if (!Number.isInteger(action.minutes) || action.minutes <= 0 || estimatedEndsAt <= endsAt || estimatedEndsAt >= endOfDay) {
-        return { ...session, feedback: 'Informe minutos restantes que estendam a previsão dentro do dia de teste.' };
+      if (!Number.isSafeInteger(action.minutes) || action.minutes <= 0 || estimatedEndsAt <= endsAt
+        || !Number.isFinite(new Date(estimatedEndsAt * millisecondsPerMinute).getTime())) {
+        return { ...session, feedback: 'Informe uma quantidade de minutos que estenda a previsão atual.' };
       }
 
       return updateQueue(
@@ -180,8 +219,6 @@ export function queueSessionReducer(session: QueueSession, action: SessionAction
         { ...snapshot, active: { ...active, estimatedEndsAt } },
       );
     }
-    case 'advance-time':
-      return advanceClock(session, action.minutes);
     case 'notify': {
       const notice = nextNotice(session);
       if (!notice || notice.visit.id !== action.visitId) {

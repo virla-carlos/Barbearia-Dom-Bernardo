@@ -1,18 +1,17 @@
 import { forecastQueue } from './queue/forecast';
 import type { QueueSnapshot, Visit } from './queue/forecast';
-import { formatClock } from './queue/session';
+import { formatClock, formatCountdown } from './queue/session';
 
 type QueueViewProps = {
   snapshot: QueueSnapshot;
-  started?: boolean;
-  showSimulationDetails?: boolean;
+  started: boolean;
 };
 
 function servicesOf(visit: Visit) {
   return visit.services.map((service) => service.name).join(' + ');
 }
 
-export function QueueView({ snapshot, started = true, showSimulationDetails = true }: QueueViewProps) {
+export function QueueView({ snapshot, started }: QueueViewProps) {
   const { active, pauses, next: forecastNext, beforeNext, waiting, awaitingPresence } = forecastQueue(snapshot);
   const next = started ? forecastNext : null;
   const queueStatus = awaitingPresence ? 'Aguardando confirmação de presença.' : 'A próxima chamada aparece quando há alguém na fila.';
@@ -32,6 +31,12 @@ export function QueueView({ snapshot, started = true, showSimulationDetails = tr
                   </div>
                   <p>{servicesOf(active.progress.visit)}</p>
                   <p>Início às {formatClock(active.progress.startedAt)} · Etapa prevista até {formatClock(active.endsAt)}</p>
+                  <p>
+                    Tempo estimado restante{' '}
+                    <strong className="visit-state" role="timer" aria-label="Tempo estimado restante em minutos e segundos">
+                      {formatCountdown(active.completesAt, snapshot.now)}
+                    </strong>
+                  </p>
                 </li>
               )}
               {pauses.map(({ progress, readyAt }) => (
@@ -51,7 +56,7 @@ export function QueueView({ snapshot, started = true, showSimulationDetails = tr
         </section>
 
         <section className="panel next-call" aria-labelledby="next-title" aria-live="polite">
-          <h2 id="next-title">{showSimulationDetails ? 'Próxima chamada' : 'Previsão da próxima chamada'}</h2>
+          <h2 id="next-title">Previsão da próxima chamada</h2>
           {next ? (
             <>
               <p className="next-customer">{next.visit.customer}</p>
@@ -60,12 +65,6 @@ export function QueueView({ snapshot, started = true, showSimulationDetails = tr
                   <dt>Início previsto</dt>
                   <dd><time dateTime={formatClock(next.startsAt)}>{formatClock(next.startsAt)}</time></dd>
                 </div>
-                {showSimulationDetails && (
-                  <div>
-                    <dt>Referência do aviso</dt>
-                    <dd><time dateTime={formatClock(next.noticeAt)}>{formatClock(next.noticeAt)}</time></dd>
-                  </div>
-                )}
               </dl>
               {beforeNext.length > 0 && (
                 <ul className="resumption-list">
@@ -103,9 +102,6 @@ export function QueueView({ snapshot, started = true, showSimulationDetails = tr
                   <th scope="row" className="customer-cell">
                     <span>{visit.customer}</span>
                     <small>{servicesOf(visit)}</small>
-                    {showSimulationDetails && visit.present !== undefined && (
-                      <small>{visit.present ? 'Presença confirmada' : 'Presença pendente'}</small>
-                    )}
                   </th>
                   <td className="metric-cell">
                     <span className="mobile-label" aria-hidden="true">Início</span>
@@ -115,7 +111,7 @@ export function QueueView({ snapshot, started = true, showSimulationDetails = tr
                   </td>
                   <td className="metric-cell">
                     <span className="mobile-label" aria-hidden="true">Espera</span>
-                    {!started || waitMinutes === null ? 'A confirmar' : <>{waitMinutes} min</>}
+                    {!started || waitMinutes === null ? 'A confirmar' : <>{Math.ceil(waitMinutes)} min</>}
                   </td>
                   <td className="metric-cell">
                     <span className="mobile-label" aria-hidden="true">Duração</span>

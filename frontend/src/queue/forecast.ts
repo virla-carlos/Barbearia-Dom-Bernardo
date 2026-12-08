@@ -24,7 +24,7 @@ type VisitProgress = {
   estimatedEndsAt?: number;
 };
 
-// Os horários usam minutos desde a meia-noite do dia simulado.
+// Os horários da sessão usam minutos desde a época Unix, com fração para os segundos.
 export type QueueSnapshot = {
   now: number;
   active: VisitProgress | null;
@@ -94,6 +94,7 @@ export function forecastQueue(snapshot: QueueSnapshot) {
     ...plan,
     readyAt,
   }));
+  let activeCompletesAt: number | null = null;
 
   function scheduleWork(plan: WorkPlan, startsAt: number, estimatedEndsAt?: number) {
     const { endsAt, nextStageIndex } = workBlock(plan, startsAt, estimatedEndsAt);
@@ -106,6 +107,8 @@ export function forecastQueue(snapshot: QueueSnapshot) {
         stageIndex: nextStageIndex + 1,
         readyAt: availableAt + pause.minutes,
       });
+    } else if (plan.visit.id === snapshot.active?.visit.id) {
+      activeCompletesAt = availableAt;
     }
 
     return availableAt;
@@ -148,16 +151,17 @@ export function forecastQueue(snapshot: QueueSnapshot) {
   let barberAvailableAt = active?.endsAt ?? snapshot.now;
   const waiting: VisitEstimate[] = [];
 
-  while (waiting.length < waitingPlans.length) {
+  while (waiting.length < waitingPlans.length || (active && activeCompletesAt === null && resumptions.length > 0)) {
+    const hasWaiting = waiting.length < waitingPlans.length;
     resumptions.sort((first, second) => first.readyAt - second.readyAt);
     const resumption = resumptions[0];
 
-    if (resumption && resumption.readyAt <= barberAvailableAt) {
+    if (resumption && (!hasWaiting || resumption.readyAt <= barberAvailableAt)) {
       resumptions.shift();
-      const startsAt = barberAvailableAt;
+      const startsAt = Math.max(barberAvailableAt, resumption.readyAt);
       barberAvailableAt = scheduleWork(resumption, startsAt);
 
-      if (waiting.length === 0) {
+      if (hasWaiting && waiting.length === 0) {
         beforeNext.push({ visit: resumption.visit, startsAt, endsAt: barberAvailableAt });
       }
 
@@ -180,7 +184,7 @@ export function forecastQueue(snapshot: QueueSnapshot) {
   const firstWaiting = waiting[0];
 
   return {
-    active,
+    active: active ? { ...active, completesAt: activeCompletesAt ?? active.endsAt } : null,
     pauses,
     beforeNext,
     waiting,

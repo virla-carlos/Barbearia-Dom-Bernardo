@@ -10,8 +10,6 @@ type AssistantPanelProps = {
   dispatch: Dispatch<SessionAction>;
 };
 
-const clockSteps = [1, 5, 15, 30];
-
 export function AssistantPanel({ session, dispatch }: AssistantPanelProps) {
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
@@ -57,21 +55,8 @@ export function AssistantPanel({ session, dispatch }: AssistantPanelProps) {
         </div>
         <div className="assistant-clock">
           <div className="simulation-time">
-            <span>Hora de teste</span>
+            <span>Hora atual</span>
             <time dateTime={formatClock(snapshot.now)}>{formatClock(snapshot.now)}</time>
-          </div>
-          <div className="assistant-actions" role="group" aria-label="Avançar relógio de teste">
-            {clockSteps.map((minutes) => (
-              <button
-                key={minutes}
-                className="test-button"
-                type="button"
-                aria-label={`Avançar ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`}
-                onClick={() => dispatch({ type: 'advance-time', minutes })}
-              >
-                +{minutes} min
-              </button>
-            ))}
           </div>
         </div>
         <button className="test-button test-button-primary" type="button" disabled={started} onClick={() => dispatch({ type: 'start' })}>
