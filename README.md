@@ -4,18 +4,7 @@ Projeto web da Barbearia Dom Bernardo. O objetivo é ajudar os clientes a acompa
 
 ## Frontend
 
-A página inicial exibe uma simulação da fila com clientes, serviços e horários fictícios. Ao escolher um cenário, a tela aplica a transição correspondente à hora simulada e mostra quem está em atendimento, a fila restante e as previsões disponíveis.
-
-| Cenário | O que conferir |
-| --- | --- |
-| Atendimentos simultâneos | O corte termina às 9h55, a retomada termina às 10h05 e o aviso tem referência às 9h50. |
-| Corte único | A previsão de término do corte em curso determina a próxima chamada. |
-| Fila vazia | O barbeiro está disponível e a fila está vazia. |
-| Início automático | Às 9h55, Bruno termina e Diego inicia. Carla segue inscrita à frente de Elisa, com presença pendente. |
-| Aguardando presença | Às 9h55, o barbeiro fica disponível e os clientes continuam na lista. Os horários ficam a confirmar até haver um cliente presente. |
-| Atendimento prorrogado | Às 9h55, Bruno continua em atendimento com término previsto para 10h10. |
-
-O início automático usa o horário vigente de término e a presença registrada no cenário. [Issue #5](https://github.com/virla-carlos/Barbearia-Dom-Bernardo/issues/5)
+O ambiente local de testes tem duas telas, **Painel da assistente** e **Visão do cliente**. Elas compartilham a mesma sessão e usam o horário real do computador, exibido no fuso de São Paulo. [Issue #7](https://github.com/virla-carlos/Barbearia-Dom-Bernardo/issues/7)
 
 ### Como executar localmente
 
@@ -29,16 +18,18 @@ npm.cmd run dev
 
 Abra o endereço exibido pelo Vite no terminal. Para gerar a versão de produção, execute `npm.cmd run build` dentro de `frontend/`. No macOS e no Linux, use `npm` no lugar de `npm.cmd`.
 
-### Testar o painel da assistente
+### Testar a operação da fila
 
-No servidor de desenvolvimento, abra **Painel da assistente**. A sessão começa às **9h00** com a fila fechada e dados em memória. Use somente nomes e telefones fictícios.
+Com o Vite em execução, abra **Painel da assistente**. A sessão começa com a fila fechada. Use somente nomes e telefones fictícios.
 
-1. Cadastre dois clientes, escolha os serviços e registre quem autorizou o aviso. Confirme a presença de quem já chegou e clique em **Iniciar fila**.
-2. Use o relógio de teste para avançar minutos. Você pode encerrar o corte em andamento ou informar quantos minutos faltam para estender o prazo. O início do próximo atendimento respeita a ordem dos inscritos presentes e as retomadas disponíveis.
-3. Confira o destinatário em **Avisos simulados**. O botão **Antecipar aviso** registra o mesmo tipo de aviso que o relógio acionaria na janela de 15 minutos. O histórico permite conferir o horário e evitar repetição.
-4. Abra **Visão do cliente** para consultar o resultado das alterações na mesma sessão. **Cenários** abre os exemplos prontos da fila. Recarregar a página reinicia a sessão operacional.
+1. Cadastre dois clientes, selecione os serviços e registre quem autorizou o aviso. Confirme a presença de quem já chegou e clique em **Iniciar fila**.
+2. Abra **Visão do cliente** para ver o cronômetro regressivo do atendimento em curso e as estimativas da fila. Se o serviço tiver pausa, o cronômetro considera a previsão de conclusão após a retomada.
+3. Volte ao painel para informar quantos minutos ainda faltam em **Estender atendimento** ou usar **Encerrar atendimento** se o corte já terminou. Quando o prazo expira com a sessão aberta, a fila libera o barbeiro e inicia uma retomada disponível ou o primeiro inscrito presente.
+4. Confira o histórico de **Avisos simulados**. O relógio registra o aviso devido cerca de 15 minutos antes da próxima chamada prevista. **Antecipar aviso** registra o aviso antes desse prazo, uma vez por atendimento autorizado.
 
-O painel de teste está disponível com `npm.cmd run dev`. Os avisos ficam no histórico da sessão, e a compilação de produção exibe os cenários prontos. [Issue #6](https://github.com/virla-carlos/Barbearia-Dom-Bernardo/issues/6)
+Para demonstrar a troca rapidamente, use **Encerrar atendimento** com outro cliente presente. Para observar a transição automática, deixe a sessão aberta até o prazo do atendimento em curso.
+
+Os cadastros e avisos de teste ficam em memória na aba. Recarregar a página reinicia a sessão. O envio de WhatsApp e o acompanhamento em outros dispositivos dependem da integração com o backend. A compilação de produção exibe a visão do cliente em estado inicial, enquanto o painel operacional fica disponível no servidor de desenvolvimento.
 
 ### Estrutura do frontend
 
@@ -46,22 +37,23 @@ O painel de teste está disponível com `npm.cmd run dev`. Os avisos ficam no hi
 | --- | --- |
 | [`frontend/index.html`](frontend/index.html) | Ponto de entrada do site |
 | [`frontend/src/`](frontend/src/) | Página React e estilos |
-| [`AssistantPanel.tsx`](frontend/src/AssistantPanel.tsx) | Cadastro, controle de presença, relógio e ações de teste |
-| [`QueueView.tsx`](frontend/src/QueueView.tsx) | Consulta da fila usada pelos cenários e pela visão do cliente |
-| [`session.ts`](frontend/src/queue/session.ts) | Estado da sessão, ações operacionais e registro dos avisos simulados |
-| [`scenarios.ts`](frontend/src/queue/scenarios.ts) | Clientes, serviços e horários de exemplo |
-| [`flow.ts`](frontend/src/queue/flow.ts) | Transição entre atendimentos pela hora simulada, pela disponibilidade e pela presença |
-| [`forecast.ts`](frontend/src/queue/forecast.ts) | Cálculo da espera, da duração e da referência do aviso |
+| [`App.tsx`](frontend/src/App.tsx) | Relógio real e sessão compartilhada entre as telas de teste |
+| [`AssistantPanel.tsx`](frontend/src/AssistantPanel.tsx) | Cadastro, presença e controles de atendimento |
+| [`QueueView.tsx`](frontend/src/QueueView.tsx) | Consulta da fila, previsões e cronômetro do cliente |
+| [`session.ts`](frontend/src/queue/session.ts) | Estado da sessão, sincronização com o relógio, ações e avisos simulados |
+| [`scenarios.ts`](frontend/src/queue/scenarios.ts) | Catálogo de serviços de teste e dados de exemplo |
+| [`flow.ts`](frontend/src/queue/flow.ts) | Transição entre atendimentos pela disponibilidade e pela presença |
+| [`forecast.ts`](frontend/src/queue/forecast.ts) | Previsões de início, término e aviso |
 | [`frontend/package.json`](frontend/package.json) | Dependências e comandos do frontend |
 
-Consulte o fluxo de dados da simulação e as integrações previstas no [documento de arquitetura](docs/ARCHITECTURE.md).
+Consulte o fluxo de dados e as integrações previstas. [Documento de arquitetura](docs/ARCHITECTURE.md)
 
 ## MVP da fila de atendimento
 
 1. A assistente recebe os pedidos pelo WhatsApp e adiciona os clientes à lista do dia, por ordem de registro.
-2. A assistente inicia a fila, confirma presenças e pode antecipar o encerramento ou estender um atendimento. A automação prevista encerra o atendimento no horário vigente e inicia o próximo inscrito elegível com presença confirmada, considerando pausas e retomadas.
-3. O cliente consulta sua posição, a estimativa de espera e a duração prevista dos serviços.
-4. O aviso automático pelo WhatsApp está planejado para cerca de 15 minutos antes da disponibilidade estimada do barbeiro para chamar o próximo cliente. O cálculo considera as retomadas previstas antes dessa chamada. [Issue #3](https://github.com/virla-carlos/Barbearia-Dom-Bernardo/issues/3)
+2. A assistente inicia a fila, confirma presenças e pode antecipar o encerramento ou estender um atendimento. No teste local, o relógio libera o barbeiro no horário vigente. Uma retomada pronta tem prioridade, seguida do primeiro inscrito presente.
+3. O cliente consulta a posição, a estimativa de espera, a duração dos serviços e o tempo restante do atendimento em andamento.
+4. A integração de WhatsApp está planejada para confirmar a entrada na fila com um link de consulta e enviar o aviso de proximidade cerca de 15 minutos antes da próxima chamada estimada. O cálculo considera as retomadas previstas. [Issue #3](https://github.com/virla-carlos/Barbearia-Dom-Bernardo/issues/3)
 
 A previsão é aproximada e acompanha o andamento da fila. Ela serve como referência para o cliente decidir quando sair.
 
