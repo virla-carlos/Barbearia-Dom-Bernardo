@@ -11,6 +11,13 @@ function servicesOf(visit: Visit) {
   return visit.services.map((service) => service.name).join(' + ');
 }
 
+function estimatedProgress(now: number, startedAt: number, completesAt: number) {
+  const estimatedDuration = completesAt - startedAt;
+  if (estimatedDuration <= 0) return 0;
+
+  return Math.max(0, Math.min(1, (now - startedAt) / estimatedDuration));
+}
+
 export function QueueView({ snapshot, started }: QueueViewProps) {
   const { active, pauses, next: forecastNext, beforeNext, waiting, awaitingPresence } = forecastQueue(snapshot);
   const next = started ? forecastNext : null;
@@ -19,52 +26,63 @@ export function QueueView({ snapshot, started }: QueueViewProps) {
   return (
     <>
       <div className="queue-overview">
-        <section className="panel" aria-labelledby="ongoing-title">
-          <h2 id="ongoing-title">Atendimentos em curso</h2>
-          {active || pauses.length > 0 ? (
-            <ul className="ongoing-list">
-              {active && (
-                <li>
-                  <div className="ongoing-heading">
-                    <strong>{active.progress.visit.customer}</strong>
-                    <span className="visit-state">Em atendimento</span>
-                  </div>
-                  <p>{servicesOf(active.progress.visit)}</p>
-                  <p>Início às {formatClock(active.progress.startedAt)} · Etapa prevista até {formatClock(active.endsAt)}</p>
-                  <p>
-                    Tempo estimado restante{' '}
-                    <strong className="visit-state" role="timer" aria-label="Tempo estimado restante em minutos e segundos">
-                      {formatCountdown(active.completesAt, snapshot.now)}
-                    </strong>
-                  </p>
-                </li>
-              )}
+        <section className="panel queue-current" aria-labelledby="ongoing-title">
+          <h2 id="ongoing-title">Em atendimento</h2>
+          {active ? (
+            <div className="active-visit">
+              <div>
+                <h3 className="queue-customer">{active.progress.visit.customer}</h3>
+                <p className="visit-services">{servicesOf(active.progress.visit)}</p>
+                <p className="visit-timing">
+                  Início às {formatClock(active.progress.startedAt)} · Etapa prevista até {formatClock(active.endsAt)}
+                </p>
+              </div>
+              <div className="queue-timer">
+                <span className="queue-timer-label" id="countdown-label">Tempo restante estimado</span>
+                <strong className="countdown-value" role="timer" aria-labelledby="countdown-label">
+                  {formatCountdown(active.completesAt, snapshot.now)}
+                </strong>
+              </div>
+              <progress
+                className="queue-progress"
+                aria-label="Progresso estimado do atendimento"
+                max={1}
+                value={estimatedProgress(snapshot.now, active.progress.startedAt, active.completesAt)}
+              />
+            </div>
+          ) : (
+            <p className="empty-message">
+              {pauses.length > 0
+                ? 'Aguardando a retomada.'
+                : started ? 'O barbeiro está disponível.' : 'Aguardando a abertura da fila.'}
+            </p>
+          )}
+          {pauses.length > 0 && (
+            <ul className="ongoing-list" aria-label="Atendimentos em pausa">
               {pauses.map(({ progress, readyAt }) => (
                 <li key={progress.visit.id}>
                   <div className="ongoing-heading">
                     <strong>{progress.visit.customer}</strong>
-                    <span className="visit-state visit-state-paused">Em pausa</span>
+                    <span className="visit-state">Em pausa</span>
                   </div>
-                  <p>{servicesOf(progress.visit)}</p>
-                  <p>Pausa desde {formatClock(progress.stageStartedAt)} · Fim previsto às {formatClock(readyAt)}</p>
+                  <p className="visit-services">{servicesOf(progress.visit)}</p>
+                  <p className="visit-timing">
+                    Pausa desde {formatClock(progress.stageStartedAt)} · Fim previsto às {formatClock(readyAt)}
+                  </p>
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="empty-message">{started ? 'O barbeiro está disponível.' : 'Aguardando a abertura da fila.'}</p>
           )}
         </section>
 
-        <section className="panel next-call" aria-labelledby="next-title" aria-live="polite">
-          <h2 id="next-title">Previsão da próxima chamada</h2>
+        <section className="panel queue-next" aria-labelledby="next-title" aria-live="polite">
+          <h2 id="next-title">Próxima chamada</h2>
           {next ? (
             <>
-              <p className="next-customer">{next.visit.customer}</p>
-              <dl className="call-times">
-                <div>
-                  <dt>Início previsto</dt>
-                  <dd><time dateTime={formatClock(next.startsAt)}>{formatClock(next.startsAt)}</time></dd>
-                </div>
+              <p className="queue-customer">{next.visit.customer}</p>
+              <dl className="next-call-time">
+                <dt>Início previsto</dt>
+                <dd><time dateTime={formatClock(next.startsAt)}>{formatClock(next.startsAt)}</time></dd>
               </dl>
               {beforeNext.length > 0 && (
                 <ul className="resumption-list">
@@ -83,42 +101,39 @@ export function QueueView({ snapshot, started }: QueueViewProps) {
       </div>
 
       <section className="panel queue-panel" aria-labelledby="queue-title">
-        <h2 id="queue-title">Fila de espera</h2>
+        <h2 id="queue-title">Fila de atendimento</h2>
         {waiting.length > 0 ? (
           <table className="queue-table" aria-labelledby="queue-title" role="table">
             <thead>
               <tr>
                 <th scope="col">Pos.</th>
                 <th scope="col">Cliente e serviços</th>
-                <th scope="col">Início previsto</th>
-                <th scope="col">Espera</th>
-                <th scope="col">Duração</th>
+                <th scope="col">Horário previsto</th>
               </tr>
             </thead>
             <tbody>
-              {waiting.map(({ visit, startsAt, waitMinutes, durationMinutes }, index) => (
-                <tr key={visit.id} role="row">
-                  <td className="position-cell">{index + 1}º</td>
-                  <th scope="row" className="customer-cell">
-                    <span>{visit.customer}</span>
-                    <small>{servicesOf(visit)}</small>
-                  </th>
-                  <td className="metric-cell">
-                    <span className="mobile-label" aria-hidden="true">Início</span>
-                    {!started || startsAt === null
-                      ? 'A confirmar'
-                      : <time dateTime={formatClock(startsAt)}>{formatClock(startsAt)}</time>}
-                  </td>
-                  <td className="metric-cell">
-                    <span className="mobile-label" aria-hidden="true">Espera</span>
-                    {!started || waitMinutes === null ? 'A confirmar' : <>{Math.ceil(waitMinutes)} min</>}
-                  </td>
-                  <td className="metric-cell">
-                    <span className="mobile-label" aria-hidden="true">Duração</span>
-                    {durationMinutes} min
-                  </td>
-                </tr>
-              ))}
+              {waiting.map(({ visit, startsAt, waitMinutes, durationMinutes }, index) => {
+                const time = started && startsAt !== null ? formatClock(startsAt) : null;
+                return (
+                  <tr key={visit.id} role="row">
+                    <td className="position-cell">{index + 1}º</td>
+                    <th scope="row" className="customer-cell">
+                      {visit.customer}
+                      <small>{servicesOf(visit)}</small>
+                    </th>
+                    <td className="metric-cell">
+                      <span className="mobile-label" aria-hidden="true">Horário previsto</span>
+                      <span className="queue-estimate">
+                        {time ? <time dateTime={time}>{time}</time> : 'A confirmar'}
+                      </span>
+                      <small>
+                        {started && waitMinutes !== null && <>Espera de {Math.ceil(waitMinutes)} min · </>}
+                        Duração de {durationMinutes} min
+                      </small>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         ) : (

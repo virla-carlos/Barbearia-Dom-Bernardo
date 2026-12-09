@@ -11,8 +11,7 @@ const testViews = [
 
 type TestView = (typeof testViews)[number]['id'];
 
-function OperationalTest() {
-  const [view, setView] = useState<TestView>('assistant');
+function OperationalTest({ view }: { view: TestView }) {
   const [session, dispatch] = useReducer(queueSessionReducer, undefined, () => createQueueSession(queueTimeNow()));
 
   useEffect(() => {
@@ -35,42 +34,47 @@ function OperationalTest() {
     dispatch({ ...action, now: queueTimeNow() });
   }
 
+  if (view === 'assistant') return <AssistantPanel session={session} dispatch={dispatchAction} />;
+
+  const currentTime = formatClock(session.snapshot.now);
+
   return (
     <>
-      <nav className="test-navigation" aria-label="Visões de teste">
-        {testViews.map(({ id, label }) => (
-          <button key={id} className="test-button" type="button" aria-pressed={view === id} onClick={() => setView(id)}>
-            {label}
-          </button>
-        ))}
-      </nav>
-      {view === 'assistant' && <AssistantPanel session={session} dispatch={dispatchAction} />}
-      {view === 'customer' && (
-        <>
-          <div className="simulation-time">
-            <span>Hora atual</span>
-            <time dateTime={formatClock(session.snapshot.now)}>{formatClock(session.snapshot.now)}</time>
-          </div>
-          <QueueView snapshot={session.snapshot} started={session.started} />
-        </>
-      )}
+      <div className="customer-clock simulation-time">
+        <span>Hora atual</span>
+        <time dateTime={currentTime}>{currentTime}</time>
+      </div>
+      <QueueView snapshot={session.snapshot} started={session.started} />
     </>
   );
 }
 
 export function App() {
+  const [view, setView] = useState<TestView>('assistant');
+
   return (
     <main className="page">
       <div className="page-content">
         <header className="intro">
-          <h1>
-            <span className="business-type">Barbearia</span>{' '}
-            Dom Bernardo
-          </h1>
-          <p>{import.meta.env.DEV ? 'Teste da fila com dados fictícios.' : 'Acompanhe a fila de atendimento.'}</p>
+          <div>
+            <h1>
+              <span className="business-type">Barbearia</span>{' '}
+              Dom Bernardo
+            </h1>
+            {import.meta.env.DEV && <p>Teste da fila com dados fictícios.</p>}
+          </div>
+          {import.meta.env.DEV && (
+            <nav className="test-navigation" aria-label="Visões de teste">
+              {testViews.map(({ id, label }) => (
+                <button key={id} className="test-button" type="button" aria-pressed={view === id} onClick={() => setView(id)}>
+                  {label}
+                </button>
+              ))}
+            </nav>
+          )}
         </header>
         {import.meta.env.DEV
-          ? <OperationalTest />
+          ? <OperationalTest view={view} />
           : <QueueView snapshot={createQueueSession(queueTimeNow()).snapshot} started={false} />}
       </div>
     </main>
