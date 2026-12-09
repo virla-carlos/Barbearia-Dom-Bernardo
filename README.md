@@ -6,6 +6,8 @@ Projeto web da Barbearia Dom Bernardo. O objetivo é ajudar os clientes a acompa
 
 O ambiente local de testes tem duas telas, **Painel da assistente** e **Visão do cliente**. Elas compartilham a mesma sessão e usam o horário real do computador, exibido no fuso de São Paulo. [Issue #7](https://github.com/virla-carlos/Barbearia-Dom-Bernardo/issues/7)
 
+A barra de navegação fica no cabeçalho. Na visão do cliente, o tema preto e dourado destaca o cronômetro, o progresso estimado e a próxima chamada. A fila reúne posição, cliente e serviços, horário previsto, espera e duração. Em telas pequenas, os cartões e as informações da fila se reorganizam na vertical. [Issue #8](https://github.com/virla-carlos/Barbearia-Dom-Bernardo/issues/8)
+
 ### Como executar localmente
 
 Use Node.js 22.12 ou superior. A partir da raiz do repositório, execute estes comandos no PowerShell.
@@ -23,7 +25,7 @@ Abra o endereço exibido pelo Vite no terminal. Para gerar a versão de produç�
 Com o Vite em execução, abra **Painel da assistente**. A sessão começa com a fila fechada. Use somente nomes e telefones fictícios.
 
 1. Cadastre dois clientes, selecione os serviços e registre quem autorizou o aviso. Confirme a presença de quem já chegou e clique em **Iniciar fila**.
-2. Abra **Visão do cliente** para ver o cronômetro regressivo do atendimento em curso e as estimativas da fila. Se o serviço tiver pausa, o cronômetro considera a previsão de conclusão após a retomada.
+2. Abra **Visão do cliente** para ver o cronômetro regressivo, a barra de progresso e a previsão da próxima chamada. Se o serviço tiver pausa, ambas as estimativas do atendimento em curso consideram a conclusão após a retomada. Uma extensão pode aumentar o tempo restante e fazer a barra recuar.
 3. Volte ao painel para informar quantos minutos ainda faltam em **Estender atendimento** ou usar **Encerrar atendimento** se o corte já terminou. Quando o prazo expira com a sessão aberta, a fila libera o barbeiro e inicia uma retomada disponível ou o primeiro inscrito presente.
 4. Confira o histórico de **Avisos simulados**. O relógio registra o aviso devido cerca de 15 minutos antes da próxima chamada prevista. **Antecipar aviso** registra o aviso antes desse prazo, uma vez por atendimento autorizado.
 
@@ -37,9 +39,10 @@ Os cadastros e avisos de teste ficam em memória na aba. Recarregar a página re
 | --- | --- |
 | [`frontend/index.html`](frontend/index.html) | Ponto de entrada do site |
 | [`frontend/src/`](frontend/src/) | Página React e estilos |
-| [`App.tsx`](frontend/src/App.tsx) | Relógio real e sessão compartilhada entre as telas de teste |
+| [`App.tsx`](frontend/src/App.tsx) | Cabeçalho, navegação, relógio real e sessão compartilhada entre as telas de teste |
 | [`AssistantPanel.tsx`](frontend/src/AssistantPanel.tsx) | Cadastro, presença e controles de atendimento |
-| [`QueueView.tsx`](frontend/src/QueueView.tsx) | Consulta da fila, previsões e cronômetro do cliente |
+| [`QueueView.tsx`](frontend/src/QueueView.tsx) | Cartões do atendimento, cronômetro, progresso estimado e tabela da fila |
+| [`styles.css`](frontend/src/styles.css) | Tema preto e dourado e apresentação responsiva |
 | [`session.ts`](frontend/src/queue/session.ts) | Estado da sessão, sincronização com o relógio, ações e avisos simulados |
 | [`scenarios.ts`](frontend/src/queue/scenarios.ts) | Catálogo de serviços de teste e dados de exemplo |
 | [`flow.ts`](frontend/src/queue/flow.ts) | Transição entre atendimentos pela disponibilidade e pela presença |
