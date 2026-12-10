@@ -1,0 +1,6 @@
+{
+  "imports": {
+    "../../../frontend/src/queue/flow": "../../../frontend/src/queue/flow.ts",
+    "../../../frontend/src/queue/forecast": "../../../frontend/src/queue/forecast.ts"
+  }
+}

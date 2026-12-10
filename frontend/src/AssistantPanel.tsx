@@ -1,26 +1,32 @@
 import { useState } from 'react';
-import type { Dispatch, FormEvent } from 'react';
+import type { FormEvent } from 'react';
 import { forecastQueue } from './queue/forecast';
 import { serviceCatalog } from './queue/scenarios';
-import { formatClock, nextNotice, registrationError } from './queue/session';
+import { canCloseQueueDay, formatClock, isQueueOperating, nextNotice, queueStatusLabels, registrationError } from './queue/session';
 import type { QueueSession, SessionAction } from './queue/session';
 
 type AssistantPanelProps = {
   session: QueueSession;
-  dispatch: Dispatch<SessionAction>;
+  dispatch: (action: SessionAction) => boolean | Promise<boolean>;
+  pending?: boolean;
+  requestError?: string | null;
 };
 
-export function AssistantPanel({ session, dispatch }: AssistantPanelProps) {
+export function AssistantPanel({ session, dispatch, pending = false, requestError }: AssistantPanelProps) {
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const services = serviceCatalog.filter((service) => selected.includes(service.name));
   const duration = services.flatMap((service) => service.stages).reduce((total, stage) => total + stage.minutes, 0);
-  const { snapshot, started, feedback, notices } = session;
+  const { snapshot, status, feedback, notices } = session;
   const { active, pauses } = forecastQueue(snapshot);
   const notice = nextNotice(session);
+  const registrationOpen = status === 'open' && !pending;
+  const readyToClose = canCloseQueueDay(session);
 
-  function register(event: FormEvent<HTMLFormElement>) {
+  async function register(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!registrationOpen) return;
+
     const form = event.currentTarget;
     const fields = new FormData(form);
     const registration = {
@@ -33,14 +39,15 @@ export function AssistantPanel({ session, dispatch }: AssistantPanelProps) {
     setFormError(error);
     if (error) return;
 
-    dispatch({ type: 'register', registration });
-    form.reset();
-    setSelected([]);
+    if (await dispatch({ type: 'register', registration })) {
+      form.reset();
+      setSelected([]);
+    }
   }
 
   function extend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!active) return;
+    if (!active || pending) return;
 
     const fields = new FormData(event.currentTarget);
     dispatch({ type: 'extend', visitId: active.progress.visit.id, minutes: Number(fields.get('minutes')) });
@@ -51,7 +58,10 @@ export function AssistantPanel({ session, dispatch }: AssistantPanelProps) {
       <section className="panel assistant-toolbar" aria-labelledby="assistant-operations">
         <div>
           <h2 id="assistant-operations">Operação da fila</h2>
-          <p className="empty-message">{started ? 'Fila iniciada.' : 'Aguardando o início da fila.'}</p>
+          <p className="empty-message">{queueStatusLabels[status]}</p>
+          {status === 'intake-closed' && readyToClose && (
+            <p className="assistant-form-note">Pronta para encerrar.</p>
+          )}
         </div>
         <div className="assistant-clock">
           <div className="simulation-time">
@@ -59,10 +69,30 @@ export function AssistantPanel({ session, dispatch }: AssistantPanelProps) {
             <time dateTime={formatClock(snapshot.now)}>{formatClock(snapshot.now)}</time>
           </div>
         </div>
-        <button className="test-button test-button-primary" type="button" disabled={started} onClick={() => dispatch({ type: 'start' })}>
-          Iniciar fila
-        </button>
-        {feedback && <p className="assistant-feedback" role="status">{feedback}</p>}
+        <div className="assistant-actions">
+          {status === 'awaiting-opening' && (
+            <button className="test-button test-button-primary" type="button" disabled={pending} onClick={() => dispatch({ type: 'start' })}>
+              Iniciar fila
+            </button>
+          )}
+          {status === 'open' && (
+            <button className="test-button" type="button" disabled={pending} onClick={() => dispatch({ type: 'close-intake' })}>
+              Encerrar entrada na fila
+            </button>
+          )}
+          {isQueueOperating(status) && (
+            <button
+              className="test-button test-button-primary"
+              type="button"
+              disabled={pending || !readyToClose}
+              onClick={() => dispatch({ type: 'close-day' })}
+            >
+              Encerrar fila do dia
+            </button>
+          )}
+        </div>
+        {requestError && <p className="assistant-feedback assistant-error" role="alert">{requestError}</p>}
+        {feedback && !requestError && <p className="assistant-feedback" role="status">{feedback}</p>}
       </section>
 
       <div className="assistant-grid">
@@ -70,10 +100,10 @@ export function AssistantPanel({ session, dispatch }: AssistantPanelProps) {
           <h2 id="registration-title">Cadastrar cliente</h2>
           <form className="assistant-form" onSubmit={register}>
             <label htmlFor="test-customer">Nome de teste</label>
-            <input id="test-customer" name="customer" autoComplete="off" maxLength={60} required />
+            <input id="test-customer" name="customer" autoComplete="off" maxLength={60} required disabled={!registrationOpen} />
             <label htmlFor="test-phone">Telefone fictício com DDD</label>
-            <input id="test-phone" name="phone" type="tel" autoComplete="off" maxLength={16} required />
-            <fieldset className="service-options">
+            <input id="test-phone" name="phone" type="tel" autoComplete="off" maxLength={16} required disabled={!registrationOpen} />
+            <fieldset className="service-options" disabled={!registrationOpen}>
               <legend>Serviços solicitados</legend>
               {serviceCatalog.map((service) => (
                 <label className="test-checkbox" key={service.name}>
@@ -92,11 +122,13 @@ export function AssistantPanel({ session, dispatch }: AssistantPanelProps) {
             </fieldset>
             <p className="assistant-form-note">Duração estimada <strong>{duration} min</strong></p>
             <label className="test-checkbox">
-              <input name="allowsNotice" type="checkbox" />
+              <input name="allowsNotice" type="checkbox" disabled={!registrationOpen} />
               <span>Cliente autorizou o aviso</span>
             </label>
             {formError && <p className="assistant-error" role="alert">{formError}</p>}
-            <button className="test-button test-button-primary" type="submit">Cadastrar na fila</button>
+            <button className="test-button test-button-primary" type="submit" disabled={!registrationOpen}>
+              Cadastrar na fila
+            </button>
           </form>
         </section>
 
@@ -113,12 +145,13 @@ export function AssistantPanel({ session, dispatch }: AssistantPanelProps) {
               <form key={active.progress.visit.id} className="assistant-form" onSubmit={extend}>
                 <label htmlFor="remaining-minutes">Minutos restantes</label>
                 <div className="assistant-actions">
-                  <input id="remaining-minutes" name="minutes" type="number" min={1} step={1} required />
-                  <button className="test-button" type="submit">Estender atendimento</button>
+                  <input id="remaining-minutes" name="minutes" type="number" min={1} step={1} required disabled={pending} />
+                  <button className="test-button" type="submit" disabled={pending}>Estender atendimento</button>
                 </div>
                 <button
                   className="test-button"
                   type="button"
+                  disabled={pending}
                   onClick={() => dispatch({ type: 'finish', visitId: active.progress.visit.id })}
                 >
                   Encerrar atendimento
@@ -126,7 +159,7 @@ export function AssistantPanel({ session, dispatch }: AssistantPanelProps) {
               </form>
             </>
           ) : (
-            <p className="empty-message">{started ? 'O barbeiro está disponível.' : 'Aguardando o início da fila.'}</p>
+            <p className="empty-message">{isQueueOperating(status) ? 'O barbeiro está disponível.' : 'Nenhum atendimento em andamento.'}</p>
           )}
           {pauses.length > 0 && (
             <ul className="assistant-list" aria-label="Atendimentos em pausa">
@@ -155,6 +188,7 @@ export function AssistantPanel({ session, dispatch }: AssistantPanelProps) {
                   <button
                     type="button"
                     className="test-button"
+                    disabled={pending}
                     aria-label={visit.present ? `Marcar ${visit.customer} como a caminho` : `Confirmar presença de ${visit.customer}`}
                     onClick={() => dispatch({ type: 'presence', visitId: visit.id, present: !visit.present })}
                   >
@@ -184,7 +218,7 @@ export function AssistantPanel({ session, dispatch }: AssistantPanelProps) {
               <button
                 className="test-button notice-button"
                 type="button"
-                disabled={!notice.contact?.allowsNotice || notice.recorded}
+                disabled={pending || !notice.contact?.allowsNotice || notice.recorded}
                 onClick={() => dispatch({ type: 'notify', visitId: notice.visit.id })}
               >
                 Antecipar aviso

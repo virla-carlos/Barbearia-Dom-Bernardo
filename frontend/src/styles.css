@@ -107,6 +107,16 @@ body {
   gap: var(--section-gap);
 }
 
+.queue-status {
+  margin: 0;
+  color: var(--muted);
+}
+
+.assistant-login {
+  width: min(100%, 28rem);
+  justify-self: center;
+}
+
 .panel {
   min-width: 0;
   padding: clamp(1rem, 2.5vw, 1.5rem);
@@ -411,6 +421,9 @@ body {
 }
 
 .test-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 2.5rem;
   padding: 0.5rem 0.875rem;
   border: 1px solid var(--border);
@@ -418,11 +431,13 @@ body {
   background: var(--panel);
   color: inherit;
   font: inherit;
+  text-decoration: none;
   cursor: pointer;
 }
 
 .test-button-primary,
-.test-button[aria-pressed='true'] {
+.test-button[aria-pressed='true'],
+.test-button[aria-current='page'] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-ink);
@@ -437,11 +452,13 @@ body {
   font-size: clamp(0.9rem, 1.5vw, 1.3rem);
 }
 
-.test-navigation .test-button[aria-pressed='false'] {
+.test-navigation .test-button[aria-pressed='false'],
+.test-navigation a.test-button:not([aria-current]) {
   background: var(--page);
 }
 
-.test-navigation .test-button[aria-pressed='true'] {
+.test-navigation .test-button[aria-pressed='true'],
+.test-navigation .test-button[aria-current='page'] {
   background: linear-gradient(135deg, var(--accent-light), var(--accent));
 }
 

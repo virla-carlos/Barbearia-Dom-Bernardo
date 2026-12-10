@@ -1,0 +1,8 @@
+project_id = "barbearia-dom-bernardo"
+
+[auth]
+enable_signup = false
+
+[functions.atualizar-fila]
+verify_jwt = false
+import_map = "./functions/atualizar-fila/deno.json"

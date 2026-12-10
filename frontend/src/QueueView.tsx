@@ -1,15 +1,10 @@
-import { forecastQueue } from './queue/forecast';
-import type { QueueSnapshot, Visit } from './queue/forecast';
-import { formatClock, formatCountdown } from './queue/session';
+import { formatClock, formatCountdown, isQueueOperating, queueStatusLabels } from './queue/session';
+import type { QueueDisplay } from './queue/session';
 
 type QueueViewProps = {
-  snapshot: QueueSnapshot;
-  started: boolean;
+  queue: QueueDisplay;
+  now: number;
 };
-
-function servicesOf(visit: Visit) {
-  return visit.services.map((service) => service.name).join(' + ');
-}
 
 function estimatedProgress(now: number, startedAt: number, completesAt: number) {
   const estimatedDuration = completesAt - startedAt;
@@ -18,56 +13,62 @@ function estimatedProgress(now: number, startedAt: number, completesAt: number) 
   return Math.max(0, Math.min(1, (now - startedAt) / estimatedDuration));
 }
 
-export function QueueView({ snapshot, started }: QueueViewProps) {
-  const { active, pauses, next: forecastNext, beforeNext, waiting, awaitingPresence } = forecastQueue(snapshot);
-  const next = started ? forecastNext : null;
+export function QueueView({ queue, now }: QueueViewProps) {
+  const { status, active, pauses, next, beforeNext, waiting, awaitingPresence } = queue;
+  const operating = isQueueOperating(status);
+  const readyToClose = status === 'intake-closed' && !active && pauses.length === 0 && waiting.length === 0;
   const queueStatus = awaitingPresence ? 'Aguardando confirmação de presença.' : 'A próxima chamada aparece quando há alguém na fila.';
 
   return (
     <>
+      {status === 'intake-closed' && (
+        <p className="queue-status panel" role="status">
+          {readyToClose ? 'Entrada encerrada. Atendimentos do dia concluídos.' : 'Entrada encerrada. Atendimento aos clientes já inscritos.'}
+        </p>
+      )}
       <div className="queue-overview">
         <section className="panel queue-current" aria-labelledby="ongoing-title">
           <h2 id="ongoing-title">Em atendimento</h2>
           {active ? (
             <div className="active-visit">
               <div>
-                <h3 className="queue-customer">{active.progress.visit.customer}</h3>
-                <p className="visit-services">{servicesOf(active.progress.visit)}</p>
+                <h3 className="queue-customer">{active.visit.customer}</h3>
+                <p className="visit-services">{active.visit.services}</p>
                 <p className="visit-timing">
-                  Início às {formatClock(active.progress.startedAt)} · Etapa prevista até {formatClock(active.endsAt)}
+                  Início às {formatClock(active.startedAt)} · Etapa prevista até {formatClock(active.endsAt)}
                 </p>
               </div>
               <div className="queue-timer">
                 <span className="queue-timer-label" id="countdown-label">Tempo restante estimado</span>
                 <strong className="countdown-value" role="timer" aria-labelledby="countdown-label">
-                  {formatCountdown(active.completesAt, snapshot.now)}
+                  {formatCountdown(active.completesAt, now)}
                 </strong>
               </div>
               <progress
                 className="queue-progress"
                 aria-label="Progresso estimado do atendimento"
                 max={1}
-                value={estimatedProgress(snapshot.now, active.progress.startedAt, active.completesAt)}
+                value={estimatedProgress(now, active.startedAt, active.completesAt)}
               />
             </div>
           ) : (
             <p className="empty-message">
               {pauses.length > 0
                 ? 'Aguardando a retomada.'
-                : started ? 'O barbeiro está disponível.' : 'Aguardando a abertura da fila.'}
+                : operating && !readyToClose ? 'O barbeiro está disponível.' : queueStatusLabels[status]}
             </p>
           )}
           {pauses.length > 0 && (
             <ul className="ongoing-list" aria-label="Atendimentos em pausa">
-              {pauses.map(({ progress, readyAt }) => (
-                <li key={progress.visit.id}>
+              {pauses.map(({ visit, startedAt, readyAt }) => (
+                <li key={visit.id}>
                   <div className="ongoing-heading">
-                    <strong>{progress.visit.customer}</strong>
+                    <strong>{visit.customer}</strong>
                     <span className="visit-state">Em pausa</span>
                   </div>
-                  <p className="visit-services">{servicesOf(progress.visit)}</p>
+                  <p className="visit-services">{visit.services}</p>
                   <p className="visit-timing">
-                    Pausa desde {formatClock(progress.stageStartedAt)} · Fim previsto às {formatClock(readyAt)}
+                    Pausa desde {formatClock(startedAt)} · Fim previsto às {formatClock(readyAt)}
                   </p>
                 </li>
               ))}
@@ -79,7 +80,7 @@ export function QueueView({ snapshot, started }: QueueViewProps) {
           <h2 id="next-title">Próxima chamada</h2>
           {next ? (
             <>
-              <p className="queue-customer">{next.visit.customer}</p>
+              <p className="queue-customer">{next.customer}</p>
               <dl className="next-call-time">
                 <dt>Início previsto</dt>
                 <dd><time dateTime={formatClock(next.startsAt)}>{formatClock(next.startsAt)}</time></dd>
@@ -95,7 +96,9 @@ export function QueueView({ snapshot, started }: QueueViewProps) {
               )}
             </>
           ) : (
-            <p className="empty-message">{started ? queueStatus : 'A previsão aparece após o início da fila.'}</p>
+            <p className="empty-message">
+              {readyToClose || status === 'closed' ? 'Nenhuma chamada pendente.' : operating ? queueStatus : 'A previsão aparece após o início da fila.'}
+            </p>
           )}
         </section>
       </div>
@@ -112,14 +115,15 @@ export function QueueView({ snapshot, started }: QueueViewProps) {
               </tr>
             </thead>
             <tbody>
-              {waiting.map(({ visit, startsAt, waitMinutes, durationMinutes }, index) => {
-                const time = started && startsAt !== null ? formatClock(startsAt) : null;
+              {waiting.map(({ visit, startsAt, durationMinutes }, index) => {
+                const time = startsAt === null ? null : formatClock(startsAt);
+                const waitMinutes = startsAt === null ? null : Math.max(0, Math.ceil(startsAt - now));
                 return (
                   <tr key={visit.id} role="row">
                     <td className="position-cell">{index + 1}º</td>
                     <th scope="row" className="customer-cell">
                       {visit.customer}
-                      <small>{servicesOf(visit)}</small>
+                      <small>{visit.services}</small>
                     </th>
                     <td className="metric-cell">
                       <span className="mobile-label" aria-hidden="true">Horário previsto</span>
@@ -127,7 +131,7 @@ export function QueueView({ snapshot, started }: QueueViewProps) {
                         {time ? <time dateTime={time}>{time}</time> : 'A confirmar'}
                       </span>
                       <small>
-                        {started && waitMinutes !== null && <>Espera de {Math.ceil(waitMinutes)} min · </>}
+                        {waitMinutes !== null && <>Espera de {waitMinutes} min · </>}
                         Duração de {durationMinutes} min
                       </small>
                     </td>
