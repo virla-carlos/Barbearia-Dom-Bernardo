@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { forecastQueue } from './queue/forecast';
 import { serviceCatalog } from './queue/scenarios';
@@ -12,16 +12,57 @@ type AssistantPanelProps = {
   requestError?: string | null;
 };
 
+type CloseConfirmation = Pick<QueueSession, 'openedAt' | 'status' | 'nextId'>;
+
+const millisecondsPerMinute = 60_000;
+const queueDayFormatter = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeZone: 'America/Sao_Paulo',
+});
+const calendarDayFormatter = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeZone: 'UTC',
+});
+
+function formatNextQueueDay(openedAt: number) {
+  const opening = Math.round(openedAt * millisecondsPerMinute);
+  const { day, month, year } = Object.fromEntries(
+    queueDayFormatter.formatToParts(opening).map(({ type, value }) => [type, value]),
+  );
+  const nextDay = Date.UTC(Number(year), Number(month) - 1, Number(day) + 1);
+
+  return calendarDayFormatter.format(nextDay);
+}
+
 export function AssistantPanel({ session, dispatch, pending = false, requestError }: AssistantPanelProps) {
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
+  const [closeConfirmation, setCloseConfirmation] = useState<CloseConfirmation | null>(null);
+  const closeDayButton = useRef<HTMLButtonElement>(null);
   const services = serviceCatalog.filter((service) => selected.includes(service.name));
   const duration = services.flatMap((service) => service.stages).reduce((total, stage) => total + stage.minutes, 0);
-  const { snapshot, status, feedback, notices } = session;
+  const { snapshot, status, openedAt, closedAt, nextId, feedback, notices } = session;
   const { active, pauses } = forecastQueue(snapshot);
   const notice = nextNotice(session);
   const registrationOpen = status === 'open' && !pending;
   const readyToClose = canCloseQueueDay(session);
+  const nextQueueDay = openedAt === null ? null : formatNextQueueDay(openedAt);
+  const confirmingClose = readyToClose && closeConfirmation !== null
+    && closeConfirmation.openedAt === openedAt
+    && closeConfirmation.status === status
+    && closeConfirmation.nextId === nextId;
+
+  function cancelCloseDay() {
+    closeDayButton.current?.focus();
+    setCloseConfirmation(null);
+  }
+
+  function confirmCloseDay() {
+    if (!confirmingClose || pending) return;
+
+    cancelCloseDay();
+    void dispatch({ type: 'close-day' });
+  }
 
   async function register(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -62,6 +103,18 @@ export function AssistantPanel({ session, dispatch, pending = false, requestErro
           {status === 'intake-closed' && readyToClose && (
             <p className="assistant-form-note">Pronta para encerrar.</p>
           )}
+          {status === 'closed' && (
+            <>
+              {closedAt !== null && (
+                <p className="assistant-form-note">
+                  Encerrada em {queueDayFormatter.format(Math.round(closedAt * millisecondsPerMinute))} às {formatClock(closedAt)}.
+                </p>
+              )}
+              {nextQueueDay && (
+                <p className="assistant-form-note">Você pode iniciar uma nova fila a partir de {nextQueueDay}.</p>
+              )}
+            </>
+          )}
         </div>
         <div className="assistant-clock">
           <div className="simulation-time">
@@ -82,15 +135,32 @@ export function AssistantPanel({ session, dispatch, pending = false, requestErro
           )}
           {isQueueOperating(status) && (
             <button
+              ref={closeDayButton}
               className="test-button test-button-primary"
               type="button"
               disabled={pending || !readyToClose}
-              onClick={() => dispatch({ type: 'close-day' })}
+              aria-expanded={confirmingClose}
+              aria-controls={confirmingClose ? 'close-day-confirmation' : undefined}
+              onClick={() => setCloseConfirmation({ openedAt, status, nextId })}
             >
               Encerrar fila do dia
             </button>
           )}
         </div>
+        {confirmingClose && (
+          <div id="close-day-confirmation" className="assistant-feedback" role="group" aria-labelledby="close-day-warning">
+            <p id="close-day-warning" className="assistant-form-note">
+              O encerramento é definitivo para esta fila. Os cadastros voltam quando você iniciar uma nova fila
+              {nextQueueDay ? `, disponível a partir de ${nextQueueDay}` : ''}.
+            </p>
+            <div className="assistant-actions">
+              <button className="test-button" type="button" onClick={cancelCloseDay}>Cancelar</button>
+              <button className="test-button test-button-primary" type="button" disabled={pending} onClick={confirmCloseDay}>
+                Confirmar encerramento
+              </button>
+            </div>
+          </div>
+        )}
         {requestError && <p className="assistant-feedback assistant-error" role="alert">{requestError}</p>}
         {feedback && !requestError && <p className="assistant-feedback" role="status">{feedback}</p>}
       </section>
