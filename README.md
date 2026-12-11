@@ -28,7 +28,8 @@ Com o Vite em execução, abra **Painel da assistente**. Use nomes e telefones f
 2. Selecione **Encerrar entrada na fila**. Confira que o cadastro ficou indisponível e que ainda é possível confirmar a presença do próximo cliente.
 3. Abra **Visão do cliente** para ver o estado da entrada, o cronômetro e a próxima chamada. Uma extensão pode aumentar o tempo restante e fazer a barra recuar. Uma retomada pronta precede o próximo inscrito presente.
 4. Confira os **Avisos simulados** no painel. O aviso de proximidade acompanha a previsão da próxima chamada, incluindo após o fechamento da entrada. **Antecipar aviso** usa o mesmo registro do aviso automático.
-5. Depois que os atendimentos e as pausas terminarem e a lista estiver vazia, clique em **Encerrar fila do dia**. Com a entrada já encerrada, o painel indica **Pronta para encerrar**. Se a fila estiver vazia enquanto a entrada está aberta, o encerramento do dia pode ser feito diretamente.
+5. Depois que os atendimentos e as pausas terminarem e a lista estiver vazia, clique em **Encerrar fila do dia**. Com a entrada já encerrada, o painel indica **Pronta para encerrar**. Se a fila estiver vazia enquanto a entrada está aberta, o encerramento do dia pode ser feito diretamente. Selecione **Cancelar** para continuar a operação ou **Confirmar encerramento** para fechar a fila do dia.
+6. Após confirmar, confira a data e o horário gravados para o encerramento e a primeira data em que uma nova fila poderá ser iniciada. Na homologação, recarregue o painel para conferir os mesmos dados salvos no Supabase.
 
 Para demonstrar a troca rapidamente, use **Encerrar atendimento** com outro cliente presente. No modo local, a página precisa permanecer aberta para aplicar os prazos, e uma recarga reinicia a sessão.
 
